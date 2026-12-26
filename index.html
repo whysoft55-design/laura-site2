@@ -34,12 +34,41 @@ button{transition:transform .25s ease}button:active{scale:.94}
 .dot{position:fixed;width:3px;height:3px;border-radius:50%;background:#fff;pointer-events:none;animation:tw 3s ease-in-out infinite}
 @keyframes in{from{opacity:0;transform:translateY(20px)}}@keyframes fade{from{opacity:0}}
 @keyframes zoom{from{opacity:0;transform:scale(.85)}}@keyframes tw{50%{opacity:.35}}
+#paper{background:#fff6ee;color:#3a1c3f;border-radius:14px;padding:28px 22px;text-align:left;font-size:19px;line-height:1.75;box-shadow:0 0 40px #ff8ac455}
+#paper p{margin-bottom:18px;opacity:0;transform:translateY(24px);transition:opacity 1.2s,transform 1.2s;white-space:pre-line}
+#paper p.on{opacity:1;transform:none}
+#view{perspective:1000px;overflow:hidden}
+#view:not([hidden]) #pic{animation:flip 1.1s cubic-bezier(.2,.8,.2,1) both,float 4s 1.1s ease-in-out infinite;box-shadow:0 0 45px #ff8ac4}
+@keyframes flip{from{opacity:0;transform:rotateY(-180deg) scale(.3)}}
+@keyframes float{50%{transform:translateY(-10px) rotate(1.5deg)}}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important}.dot{animation:none}}
+#padlock{overflow:visible;margin-bottom:18px;filter:drop-shadow(0 0 18px #ff8ac4);animation:float 3.5s ease-in-out infinite}
+#shackle{transition:transform .7s cubic-bezier(.3,1.8,.5,1);transform-origin:72px 58px}
+#padlock.open #shackle{transform:translateY(-16px) rotateY(180deg)}
+#padlock.open{animation:burst 1.6s ease forwards}
+@keyframes burst{55%{transform:scale(1.15)}100%{transform:scale(1.8);opacity:0}}
+#field{position:relative;height:52vh;overflow:hidden}
+.catch{position:absolute;bottom:0;background:none;border:0;color:#ff8ac4;font-size:46px;padding:6px;text-shadow:0 0 16px #ff8ac4;animation:rise 3.2s linear forwards}
+@keyframes rise{from{transform:translateY(60px)}to{transform:translateY(-52vh)}}
+.catch.pop{scale:2;opacity:0;transition:.3s}
+#grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px}
+.card{height:120px;padding:0;background:none;border:0;perspective:700px}
+.card span{display:block;position:relative;height:100%;transform-style:preserve-3d;transition:transform .8s}
+.card.on span{transform:rotateY(180deg)}
+.card b,.card em{position:absolute;inset:0;display:grid;place-items:center;padding:10px;border-radius:16px;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.card b{background:#ff8ac4;color:#fff;font-size:34px}.card em{background:#fff6ee;color:#3a1c3f;transform:rotateY(180deg)}
+.shoot{position:fixed;width:90px;height:2px;background:linear-gradient(90deg,#fff,transparent);pointer-events:none;animation:shoot 1.4s ease-in forwards}
+@keyframes shoot{from{transform:rotate(-35deg);opacity:1}to{transform:rotate(-35deg) translateX(-260px);opacity:0}}
 </style>
 </head>
 <body>
 <main>
  <section id="lock">
+  <svg id="padlock" viewBox="0 0 100 120" width="130" aria-hidden="true">
+   <path id="shackle" d="M28 58V36a22 22 0 0 1 44 0v22" fill="none" stroke="#ffe3f1" stroke-width="10" stroke-linecap="round"/>
+   <rect x="14" y="54" width="72" height="60" rx="14" fill="#ff8ac4"/>
+   <path d="M50 100C20 80 36 62 50 76c14-14 30 4 0 24z" fill="#3b1c55"/>
+  </svg>
   <h1>Как я тебя обычно называю?</h1>
   <input id="answer" placeholder="Напиши здесь" autocomplete="off">
   <button id="open">Открыть</button>
@@ -48,10 +77,13 @@ button{transition:transform .25s ease}button:active{scale:.94}
   <h1>Открой все наши звёзды</h1>
   <div id="sky"><svg viewBox="0 0 100 100"><polyline id="line" fill="none" stroke="#ff8ac4" stroke-width=".8"/></svg></div>
  </section>
+ <section id="game" hidden><h1>Поймай 10 моих сердечек</h1><p id="score">0 из 10</p><div id="field"></div></section>
+ <section id="reasons" hidden><h1>Почему я тебя люблю</h1><div id="grid"></div><button id="next" hidden>Дальше ♥</button></section>
  <section id="end" hidden>
   <h1 id="q"></h1>
   <div class="row" id="btns"></div>
  </section>
+ <section id="letter" hidden><h1>Тебе от меня</h1><div id="paper"></div></section>
  <p id="msg"></p>
 </main>
 <div id="view" hidden><img id="pic" alt="Наше фото"><p id="cap"></p><button id="close">Дальше</button></div>
@@ -78,18 +110,40 @@ const QUESTIONS = [
 const FINAL = "Я люблю тебя. Навсегда ♥";
 // ===============================
 
+const LETTER = `Любимая моя,
+
+я долго думал, как сказать тебе всё, что у меня внутри, и понял: в пару строчек это не поместится.
+
+Я люблю тебя. Не просто красивыми словами, а по-настоящему. Люблю твою улыбку, твой голос, твои глаза, то, как ты смеёшься и даже как ты обижаешься. Люблю тебя весёлой и уставшей, нарядной и домашней. Любой.
+
+Я до сих пор помню дату нашего знакомства. Тогда я ещё не знал, сколько ты будешь для меня значить. А теперь понимаю, что с того дня моя жизнь стала другой.
+
+И я помню дату, когда мы начали встречаться. Для меня это не просто число в календаре. Это день, когда ты стала моей, а я твоим. Он значит для меня очень много, и я храню его в сердце.
+
+Я очень тебя ценю. Ценю твоё терпение, твою заботу, то, что ты рядом, когда мне тяжело. Ценю каждый разговор, каждое объятие и каждую мелочь, которую ты для меня делаешь, даже если я не всегда говорю спасибо.
+
+Я знаю, что не идеальный. Иногда не так скажу, не так сделаю или не покажу, как сильно ты мне дорога. Но внутри это чувство никуда не девается. Оно только растёт.
+
+Я хочу ещё много наших дней. Гулять с тобой, смеяться над глупостями, мириться, строить планы и однажды вспоминать всё это вместе.
+
+Спасибо, что ты есть. Спасибо, что выбрала меня.
+
+Я люблю тебя, ты просто знай.
+
+Навсегда твой ♥`;
 const $ = id => document.getElementById(id);
 const clean = s => s.toLowerCase().replace(/[^а-яё ]/g,"").replace(/\s+/g," ").trim();
 
 function unlock(){
+  if($("open").disabled) return;
   if(!NAMES.includes(clean($("answer").value))){
     $("msg").textContent = "Не-а, подумай ещё, ты точно знаешь ♥";
     $("lock").classList.remove("shake"); void $("lock").offsetWidth; $("lock").classList.add("shake");
     return;
   }
   $("player").hidden = false; $("music").play().catch(()=>{});
-  $("msg").textContent = ""; $("lock").hidden = true; $("stars").hidden = false;
-  hearts();
+  $("msg").textContent = "Открыто ♥"; $("open").disabled = true; $("padlock").classList.add("open");
+  setTimeout(()=>{ $("msg").textContent = ""; $("lock").hidden = true; $("stars").hidden = false; hearts(); }, 1600);
 }
 $("open").onclick = unlock;
 $("answer").onkeydown = e => { if(e.key === "Enter") unlock(); };
@@ -111,7 +165,7 @@ $("close").onclick = ()=>{
   let pts = POS.filter((_,i)=>seen.has(i)).map(p=>p.join(","));
   if(seen.size === 6) pts.push(pts[0]);
   $("line").setAttribute("points", pts.join(" "));
-  if(seen.size === 6) setTimeout(()=>{ $("stars").hidden = true; $("end").hidden = false; ask(0); }, 2500);
+  if(seen.size === 6) setTimeout(()=>{ $("stars").hidden = true; game(); }, 2500);
 };
 
 function ask(n){
@@ -127,7 +181,8 @@ function show(n){
     hearts();
     if(n < QUESTIONS.length-1) ask(n+1);
     else {
-      els(true); setTimeout(()=>{ $("q").textContent = FINAL; $("btns").innerHTML = ""; els(false); hearts(); }, 400);
+      els(true); setTimeout(()=>{ $("q").textContent = FINAL; $("btns").innerHTML = ""; els(false); hearts();
+        const b=document.createElement("button"); b.textContent="Прочитать письмо 💌"; b.onclick=letter; $("btns").appendChild(b); }, 400);
     }
   };
   // кнопка «Нет» убегает
@@ -163,6 +218,55 @@ function tick(){
 }
 $("music").ontimeupdate = $("music").onloadedmetadata = tick;
 $("seek").oninput = ()=>{ const m=$("music"); if(m.duration) m.currentTime = $("seek").value/100*m.duration; };
+function letter(){
+  $("end").hidden = true; $("letter").hidden = false;
+  LETTER.split("\n\n").forEach(t=>{
+    const p=document.createElement("p"); p.textContent=t; $("paper").appendChild(p);
+  });
+  const o=new IntersectionObserver(list=>list.filter(e=>e.isIntersecting).forEach((e,i)=>{
+    e.target.style.transitionDelay=i*.7+"s"; e.target.classList.add("on"); o.unobserve(e.target);
+  }));
+  [...$("paper").children].forEach(p=>o.observe(p));
+  scrollTo(0,0); hearts();
+}
+const REASONS = ["За твою улыбку","За твои глаза","За твой смех","За твою заботу","За тепло твоих объятий","За то, что ты это ты"];
+function game(){
+  $("game").hidden = false;
+  let n = 0;
+  const add = ()=>{
+    if(n >= 10) return;
+    const b = document.createElement("button"); b.className="catch"; b.textContent="♥"; b.setAttribute("aria-label","Поймать сердечко");
+    b.style.left = Math.random()*80+"%";
+    b.onpointerdown = b.onclick = ()=>{
+      if(b.disabled) return;
+      b.disabled = true; b.classList.add("pop"); setTimeout(()=>b.remove(),300);
+      $("score").textContent = ++n+" из 10";
+      if(n === 10){ clearInterval(timer); hearts(); setTimeout(()=>{ $("game").hidden=true; reasons(); },1500); }
+    };
+    b.addEventListener("animationend", e=>{ if(e.animationName==="rise") b.remove(); });
+    $("field").appendChild(b);
+  };
+  const timer = setInterval(add, 650); add();
+}
+function reasons(){
+  $("reasons").hidden = false; let open = 0;
+  REASONS.forEach((t,i)=>{
+    const c = document.createElement("button"); c.className="card"; c.setAttribute("aria-label","Открыть причину "+(i+1));
+    c.innerHTML = "<span><b>♥</b><em></em></span>"; c.querySelector("em").textContent = t;
+    c.onclick = ()=>{
+      if(c.classList.contains("on")) return;
+      c.classList.add("on"); c.setAttribute("aria-label",t);
+      if(++open === REASONS.length) $("next").hidden = false;
+    };
+    $("grid").appendChild(c);
+  });
+}
+$("next").onclick = ()=>{ $("reasons").hidden = true; $("end").hidden = false; ask(0); };
+setInterval(()=>{
+  const s=document.createElement("i"); s.className="shoot";
+  s.style.left=30+Math.random()*70+"vw"; s.style.top=Math.random()*40+"vh";
+  document.body.appendChild(s); setTimeout(()=>s.remove(),1400);
+}, 2500);
 </script>
 </body>
 </html>
