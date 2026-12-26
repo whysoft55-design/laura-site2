@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ключ от нашей вселенной</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{min-height:100vh;background:radial-gradient(circle at 50% 0,#3b2a78,#14103a 60%,#0a0822);color:#fff4fa;font:17px/1.5 Georgia,serif;text-align:center;display:grid;place-items:center;padding:24px;overflow-x:hidden}
+main{width:100%;max-width:380px}
+h1{font-size:28px;font-weight:normal;font-style:italic;margin-bottom:20px}
+input,button{font:inherit;border-radius:30px;padding:12px 24px;border:1px solid #ffb3d9}
+input{width:100%;background:#ffffff12;color:#fff;text-align:center;margin-bottom:12px}
+button{background:#ffb3d9;color:#2a1248;cursor:pointer}
+#msg{margin-top:14px;min-height:26px;color:#ffd98a}
+.shake{animation:s .4s}@keyframes s{25%{transform:translateX(-10px)}75%{transform:translateX(10px)}}
+#sky{position:relative;width:100%;aspect-ratio:1}
+#sky svg{position:absolute;inset:0;width:100%;height:100%}
+.star{position:absolute;transform:translate(-50%,-50%);background:none;border:0;color:#ffd98a;font-size:36px;padding:8px;text-shadow:0 0 14px #ffd98a}
+.star.done{color:#ff8ac4}
+#view{position:fixed;inset:0;background:#0a0822ee;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;z-index:2}
+#view img{max-width:100%;max-height:65vh;border-radius:18px;border:5px solid #fff4fa}
+[hidden]{display:none!important}
+.row{display:flex;gap:14px;justify-content:center;margin-top:10px}
+.fall{position:fixed;top:-30px;animation:f 4s linear forwards;color:#ff8ac4}@keyframes f{to{transform:translateY(110vh) rotate(360deg)}}
+section:not([hidden]),#msg{animation:in .9s ease both}
+#view:not([hidden]){animation:fade .5s ease both}#view img{animation:zoom .7s cubic-bezier(.2,.8,.2,1) both}
+#cap{animation:in .8s .3s ease both}#q,#btns{transition:opacity .4s,transform .4s}.out{opacity:0;transform:translateY(12px)}
+button{transition:transform .25s ease}button:active{scale:.94}
+.star{animation:tw 2.2s ease-in-out infinite}.star:nth-of-type(even){animation-delay:1s}
+#line{filter:drop-shadow(0 0 2px #ff8ac4)}
+#player{position:fixed;left:12px;right:12px;bottom:12px;display:flex;align-items:center;gap:12px;padding:8px 14px;border-radius:40px;background:#ffffff18;backdrop-filter:blur(8px);font-size:15px;text-align:left;z-index:3;animation:in 1s ease both}
+#pp{padding:6px 14px}body{padding-bottom:130px}
+.dot{position:fixed;width:3px;height:3px;border-radius:50%;background:#fff;pointer-events:none;animation:tw 3s ease-in-out infinite}
+@keyframes in{from{opacity:0;transform:translateY(20px)}}@keyframes fade{from{opacity:0}}
+@keyframes zoom{from{opacity:0;transform:scale(.85)}}@keyframes tw{50%{opacity:.35}}
+@media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important}.dot{animation:none}}
+</style>
+</head>
+<body>
+<main>
+ <section id="lock">
+  <h1>Как я тебя обычно называю?</h1>
+  <input id="answer" placeholder="Напиши здесь" autocomplete="off">
+  <button id="open">Открыть</button>
+ </section>
+ <section id="stars" hidden>
+  <h1>Открой все наши звёзды</h1>
+  <div id="sky"><svg viewBox="0 0 100 100"><polyline id="line" fill="none" stroke="#ff8ac4" stroke-width=".8"/></svg></div>
+ </section>
+ <section id="end" hidden>
+  <h1 id="q"></h1>
+  <div class="row" id="btns"></div>
+ </section>
+ <p id="msg"></p>
+</main>
+<div id="view" hidden><img id="pic" alt="Наше фото"><p id="cap"></p><button id="close">Дальше</button></div>
+<div id="player" hidden><button id="pp" aria-label="Пауза или играть">❚❚</button><div style="flex:1"><div>Я люблю тебя, ты просто знай &lt;3</div><input id="seek" type="range" min="0" max="100" value="0" aria-label="Перемотка" style="padding:0;margin:0;border:0;background:none;accent-color:#ff8ac4"><div id="time" style="font-size:13px">0:00 / 0:00</div></div></div>
+<audio id="music" src="music/song.m4a" loop></audio>
+
+<script>
+// ===== МЕНЯЙ ТЕКСТЫ ЗДЕСЬ =====
+const NAMES = ["любимая","милая","солнышко","любовь моя"];
+const CAPTIONS = [
+ "С тобой даже обычный день особенный.",
+ "Твоя улыбка: моё любимое.",
+ "Рядом с тобой мне спокойно и тепло.",
+ "Ты самая красивая для меня.",
+ "Хочу ещё тысячу таких моментов.",
+ "Люблю тебя сильнее, чем умею сказать."
+];
+const QUESTIONS = [
+ "Ты скучаешь по мне, когда меня нет рядом?",
+ "Пойдёшь со мной на свидание?",
+ "Обнимешь меня крепко при встрече?",
+ "Будешь со мной всегда?"
+];
+const FINAL = "Я люблю тебя. Навсегда ♥";
+// ===============================
+
+const $ = id => document.getElementById(id);
+const clean = s => s.toLowerCase().replace(/[^а-яё ]/g,"").replace(/\s+/g," ").trim();
+
+function unlock(){
+  if(!NAMES.includes(clean($("answer").value))){
+    $("msg").textContent = "Не-а, подумай ещё, ты точно знаешь ♥";
+    $("lock").classList.remove("shake"); void $("lock").offsetWidth; $("lock").classList.add("shake");
+    return;
+  }
+  $("player").hidden = false; $("music").play().catch(()=>{});
+  $("msg").textContent = ""; $("lock").hidden = true; $("stars").hidden = false;
+  hearts();
+}
+$("open").onclick = unlock;
+$("answer").onkeydown = e => { if(e.key === "Enter") unlock(); };
+
+// звёзды стоят по форме сердца
+const POS = [[50,30],[78,14],[90,45],[50,86],[10,45],[22,14]];
+const seen = new Set();
+let current;
+POS.forEach(([x,y],i)=>{
+  const b = document.createElement("button");
+  b.className = "star"; b.textContent = "★";
+  b.setAttribute("aria-label","Звезда "+(i+1));
+  b.style.left = x+"%"; b.style.top = y+"%";
+  b.onclick = ()=>{ current = i; $("pic").src = "photos/"+(i+1)+".jpg"; $("cap").textContent = CAPTIONS[i]; $("view").hidden = false; b.classList.add("done"); };
+  $("sky").appendChild(b);
+});
+$("close").onclick = ()=>{
+  $("view").hidden = true; seen.add(current);
+  let pts = POS.filter((_,i)=>seen.has(i)).map(p=>p.join(","));
+  if(seen.size === 6) pts.push(pts[0]);
+  $("line").setAttribute("points", pts.join(" "));
+  if(seen.size === 6) setTimeout(()=>{ $("stars").hidden = true; $("end").hidden = false; ask(0); }, 2500);
+};
+
+function ask(n){
+  const els = [$("q"), $("btns")];
+  els.forEach(e=>e.classList.add("out"));
+  setTimeout(()=>{ show(n); els.forEach(e=>e.classList.remove("out")); }, n ? 400 : 0);
+}
+function show(n){
+  $("q").textContent = QUESTIONS[n];
+  const yes = document.createElement("button"), no = document.createElement("button");
+  yes.textContent = "Да ♥"; no.textContent = "Нет";
+  yes.onclick = ()=>{
+    hearts();
+    if(n < QUESTIONS.length-1) ask(n+1);
+    else {
+      els(true); setTimeout(()=>{ $("q").textContent = FINAL; $("btns").innerHTML = ""; els(false); hearts(); }, 400);
+    }
+  };
+  // кнопка «Нет» убегает
+  const run = e => { e.preventDefault(); no.style.transform = `translate(${Math.random()*160-80}px,${Math.random()*220-60}px)`; };
+  no.onpointerdown = run; no.onpointerenter = run; no.onclick = run;
+  $("btns").replaceChildren(yes, no);
+}
+
+function hearts(){
+  for(let i=0;i<25;i++){
+    const h = document.createElement("span");
+    h.className = "fall"; h.textContent = "♥";
+    h.style.left = Math.random()*95+"vw";
+    h.style.animationDelay = Math.random()*1.5+"s";
+    document.body.appendChild(h);
+    setTimeout(()=>h.remove(), 6000);
+  }
+}
+function els(off){ [$("q"),$("btns")].forEach(e=>e.classList.toggle("out",off)); }
+$("pp").onclick = ()=>{ const m=$("music"); m.paused ? m.play() : m.pause(); };
+$("music").onplay = ()=>$("pp").textContent="❚❚";
+$("music").onpause = ()=>$("pp").textContent="▶";
+for(let i=0;i<50;i++){
+  const d=document.createElement("i"); d.className="dot";
+  d.style.cssText=`left:${Math.random()*100}vw;top:${Math.random()*100}vh;animation-delay:${Math.random()*3}s`;
+  document.body.prepend(d);
+}
+const fmt = s => Math.floor(s/60)+":"+String(Math.floor(s%60)).padStart(2,"0");
+function tick(){
+  const m=$("music"), d=m.duration||0;
+  $("time").textContent = fmt(m.currentTime)+" / "+fmt(d);
+  $("seek").value = d ? m.currentTime/d*100 : 0;
+}
+$("music").ontimeupdate = $("music").onloadedmetadata = tick;
+$("seek").oninput = ()=>{ const m=$("music"); if(m.duration) m.currentTime = $("seek").value/100*m.duration; };
+</script>
+</body>
+</html>
